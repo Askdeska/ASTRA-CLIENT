@@ -1,0 +1,44 @@
+name: Build ASTRA CLIENT
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install libraries
+        run: |
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Configure Microsoft ID
+        shell: pwsh
+        env:
+          CLIENT_ID: ${{ secrets.ASTRA_MICROSOFT_CLIENT_ID }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CLIENT_ID)) {
+            throw "Microsoft Client ID is missing"
+          }
+          Set-Content astra_build_config.py "CLIENT_ID = "$env:CLIENT_ID""
+
+      - name: Build ASTRA CLIENT
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name "ASTRA CLIENT" --collect-all minecraft_launcher_lib --collect-all msal --collect-all requests ASTRA_CLIENT.py
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASTRA-CLIENT-Windows
+          path: dist/ASTRA CLIENT.exe
